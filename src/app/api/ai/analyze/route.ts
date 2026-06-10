@@ -1,7 +1,15 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { callAI, type TaskType } from '@/lib/ai-router';
+import { getAuthUser, unauthorized } from '@/lib/api-utils';
+import { withRateLimit } from '@/lib/api-rate-limit';
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
+  const user = await getAuthUser(request);
+  if (!user) return unauthorized();
+
+  const rateLimitResponse = withRateLimit(request, 'ai');
+  if (rateLimitResponse) return rateLimitResponse;
+
   try {
     const body = await request.json();
     const { content, fileName, polo, chatHistory } = body as {
@@ -124,9 +132,9 @@ ${content.slice(0, 50000)}`,
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
 
-    if (message.includes('OPENROUTER_API_KEY')) {
+    if (message.includes('ANTHROPIC_API_KEY')) {
       return NextResponse.json(
-        { error: 'AI not configured', message: 'OpenRouter API key missing' },
+        { error: 'AI not configured', message: 'Anthropic API key missing' },
         { status: 503 }
       );
     }
